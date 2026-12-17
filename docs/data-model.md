@@ -1,0 +1,38 @@
+# Firestore Veri Modeli
+
+PDD'nin alan sözlüğü. Tipler Firestore karşılığıyla yazılmıştır. Zorunlu alanlar `!`; nullable alanlar `?`. Her koleksiyonda belirtilmeyen ortak alanlar: `createdAt: Timestamp!`, `updatedAt: Timestamp!` (server time), gerekiyorsa `archivedAt: Timestamp?`. Referanslar Firestore `DocumentReference` yerine ID string tutulur; istemcide typed entity/DTO'ya çevrilir.
+
+## Koleksiyonlar
+
+| Koleksiyon | Belge alanları | Bağlantılar / not |
+|---|---|---|
+| `users` | `uid:String!`, `email:String!`, `displayName:String!`, `phone:String?`, `photoUrl:String?`, `role:Enum(CUSTOMER,TECHNICIAN,SERVICE_MANAGER,PLATFORM_ADMIN)!`, `accountStatus:Enum(PENDING,ACTIVE,SUSPENDED)!`, `emailVerified:Bool!`, `createdAt`, `updatedAt` | UID=Auth UID; role yalnız trusted backend |
+| `role_requests` | `userId:String!`, `requestedRole:Enum!`, `serviceId:String?`, `status:Enum(PENDING,APPROVED,REJECTED)!`, `reviewedBy:String?`, `reviewedAt:Timestamp?`, `note:String?`, timestamps | users; service_providers |
+| `product_categories` | `name:String!`, `slug:String!`, `parentId:String?`, `iconKey:String?`, `isActive:Bool!`, `sortOrder:Int!`, timestamps | parent category self-reference |
+| `brands` | `name:String!`, `normalizedName:String!`, `logoPath:String?`, `categoryIds:List<String>!`, `isActive:Bool!`, timestamps | categories |
+| `products` | `ownerId:String!`, `categoryId:String!`, `brandId:String!`, `model:String!`, `serialNumber:String?`, `nickname:String?`, `purchaseDate:Timestamp?`, `warrantyEnd:Timestamp?`, `warrantyStatus:Enum(UNKNOWN,ACTIVE,EXPIRED)!`, `archivedAt:Timestamp?`, timestamps | users/categories/brands; serial number PII-sensitive |
+| `service_providers` | `managerId:String!`, `name:String!`, `description:String?`, `phone:String?`, `address:Map?`, `serviceArea:Map?`, `categoryIds:List<String>!`, `brandIds:List<String>!`, `isVerified:Bool!`, `isActive:Bool!`, `ratingAverage:Double!`, `ratingCount:Int!`, timestamps | manager user; derived rating only backend |
+| `technicians` | `userId:String!`, `serviceId:String!`, `bio:String?`, `verificationStatus:Enum(PENDING,VERIFIED,REJECTED)!`, `isActive:Bool!`, `skillCategoryIds:List<String>!`, `skillBrandIds:List<String>!`, `workingHours:Map?`, `ratingAverage:Double!`, timestamps | users/services; manager membership checked |
+| `technician_skills` | `technicianId:String!`, `categoryId:String!`, `brandId:String?`, `level:Enum(BASIC,INTERMEDIATE,EXPERT)!`, `verifiedBy:String?`, `isVerified:Bool!`, timestamps | technicians/categories/brands |
+| `repair_requests` | `customerId:String!`, `productId:String!`, `categoryId:String!`, `brandId:String!`, `title:String!`, `description:String!`, `symptomCodes:List<String>`, `preferredVisit:Map?`, `status:Enum(OPEN,OFFER_ACCEPTED,IN_PROGRESS,COMPLETED,CANCELLED)!`, `currentStage:Enum!`, `assignedServiceId:String?`, `assignedTechnicianId:String?`, `acceptedOfferId:String?`, `offerCount:Int!`, `createdAt`, `updatedAt`, `closedAt:Timestamp?` | customer/product/category/brand/service/tech/offer; snapshot title/model optional |
+| `repair_images` | `repairRequestId:String!`, `ownerId:String!`, `storagePath:String!`, `downloadTokenRef:String?`, `contentType:String!`, `sizeBytes:Int!`, `width:Int?`, `height:Int?`, `status:Enum(PENDING,READY,REJECTED)!`, `createdAt` | request/user; metadata write backend |
+| `repair_offers` | `repairRequestId:String!`, `customerId:String!`, `technicianId:String!`, `serviceId:String!`, `amountMinor:Int!`, `currency:String!`, `description:String!`, `validUntil:Timestamp!`, `status:Enum(ACTIVE,ACCEPTED,REJECTED,WITHDRAWN,EXPIRED)!`, `acceptedAt:Timestamp?`, timestamps | request/customer/tech/service; amount integer minor units |
+| `appointments` | `repairRequestId:String!`, `customerId:String!`, `technicianId:String!`, `serviceId:String!`, `startAt:Timestamp!`, `endAt:Timestamp!`, `status:Enum(PROPOSED,CONFIRMED,CANCELLED,COMPLETED)!`, `createdBy:String!`, `cancelReason:String?`, timestamps | request/users/service; slots lock authoritative |
+| `appointment_slots` | `slotKey:String!`, `technicianId:String!`, `appointmentId:String!`, `startAt:Timestamp!`, `endAt:Timestamp!`, `expiresAt:Timestamp?`, `status:Enum(HELD,BOOKED,RELEASED)!`, timestamps | transaction lock; deterministic key per technician + slot |
+| `repair_events` | `repairRequestId:String!`, `fromStage:Enum?`, `toStage:Enum!`, `actorId:String!`, `actorRole:Enum!`, `note:String?`, `occurredAt:Timestamp!`, `visibility:Enum(PARTICIPANTS,INTERNAL)!` | append-only timeline; request/users |
+| `service_history` | `repairRequestId:String!`, `customerId:String!`, `productId:String!`, `serviceId:String!`, `technicianId:String!`, `completedAt:Timestamp!`, `summary:String!`, `costMinor:Int?`, `currency:String?`, timestamps | one projection per completed request, backend generated |
+| `warranties` | `customerId:String!`, `productId:String!`, `repairRequestId:String?`, `providerId:String?`, `kind:Enum(MANUFACTURER,REPAIR)!`, `startAt:Timestamp!`, `endAt:Timestamp!`, `documentPath:String?`, `status:Enum(UNVERIFIED,ACTIVE,EXPIRED,VOID)!`, timestamps | product/repair/service; verified state trusted backend |
+| `messages` | `repairRequestId:String!`, `senderId:String!`, `senderRole:Enum!`, `body:String!`, `attachmentPaths:List<String>`, `createdAt:Timestamp!`, `editedAt:Timestamp?`, `deletedAt:Timestamp?` | participants only; preferably immutable, edits policy decision |
+| `reviews` | `repairRequestId:String!`, `customerId:String!`, `serviceId:String!`, `technicianId:String!`, `rating:Int!`, `comment:String?`, `response:String?`, `moderationStatus:Enum(VISIBLE,FLAGGED,HIDDEN)!`, `createdAt`, `updatedAt` | one per request; rating 1–5; aggregate backend |
+| `complaints` | `reporterId:String!`, `repairRequestId:String?`, `targetType:Enum(USER,SERVICE,REVIEW,OTHER)!`, `targetId:String?`, `reasonCode:String!`, `description:String!`, `status:Enum(OPEN,IN_REVIEW,RESOLVED,REJECTED)!`, `assigneeId:String?`, `resolution:String?`, timestamps | admin queue; reporter scope |
+| `notifications` | `userId:String!`, `type:String!`, `title:String!`, `body:String!`, `entityType:String?`, `entityId:String?`, `isRead:Bool!`, `createdAt:Timestamp!`, `readAt:Timestamp?` | recipient; created by backend |
+| `notification_outbox` | `eventKey:String!`, `recipientId:String!`, `payload:Map!`, `status:Enum(PENDING,SENT,FAILED)!`, `attempts:Int!`, `nextAttemptAt:Timestamp?`, timestamps | backend idempotency and retries |
+| `audit_logs` | `actorId:String!`, `actorRole:String!`, `action:String!`, `resourceType:String!`, `resourceId:String!`, `requestId:String?`, `before:Map?`, `after:Map?`, `result:Enum(SUCCESS,DENIED,FAILURE)!`, `occurredAt:Timestamp!`, `correlationId:String?` | append-only backend; minimize sensitive snapshots |
+
+25 koleksiyon, zorunlu 15 sınırını karşılar. Mesajlar için alternatif subcollection (`repair_requests/{id}/messages`) düşünülebilir; global koleksiyon sorgu/retention kolaylığı için seçilmiştir.
+
+## İlişki özeti
+
+`users 1—N products`; `product_categories 1—N products`; `brands 1—N products`; `service_providers 1—N technicians`; `technicians 1—N technician_skills`; `products 1—N repair_requests`; `repair_requests 1—N repair_images / repair_offers / appointments / repair_events / messages`; kabul edilmiş talep `0..1` teklife bağlanır; tamamlanmış talep `0..1` service_history ve `0..1` review üretir; product `1—N warranties`; kullanıcı `1—N notifications/complaints`; tüm kritik işlemler `0..N audit_logs` üretir.
+
+Referans silme cascade değildir. Arşivleme ve veri saklama politikası uygulanır. Kopya `customerId`, `serviceId`, kategori/marka snapshot'ları sorgu ve güvenlik içindir; yazım backend tarafından kurulup ilişki tutarlılığı doğrulanır.
