@@ -1,6 +1,16 @@
 # RePair
 
-Flutter Android starter for the RePair app. Product feature modules are not implemented yet; see [PDD](docs/README.md).
+RePair, onarım hizmetleri için geliştirilen Flutter Android uygulamasıdır.
+Gereksinimler ve planlanan modüller [PDD dokümanında](docs/README.md) yer alır.
+
+## Uygulama durumu
+
+Katalog keşfi kategori, marka ve servis listelerini Firestore üzerinden okur.
+Listelerde arama, yenileme, ayrıntı ve yükleme/hata/boş durumları bulunur.
+Kayıtlar ilgili Firestore koleksiyonlarında bulunmalıdır. Liste araması getirilen
+ilk 100 kayıt üzerinde çalışır. Talep, teklif, randevu ve diğer PDD modülleri
+henüz tamamlanmamıştır.
+
 
 ## Gereksinimler
 

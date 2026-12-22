@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:repair/features/bootstrap/presentation/baslangic_ekrani.dart';
+import 'package:repair/features/catalog/presentation/katalog_ekranlari.dart';
 
 final uygulamaYonlendiricisiSaglayicisi =
     Provider<GoRouter>((basvuru) => GoRouter(
@@ -9,7 +9,7 @@ final uygulamaYonlendiricisiSaglayicisi =
             GoRoute(
               path: '/',
               name: 'baslangic',
-              builder: (baglam, durum) => const BaslangicEkrani(),
+              builder: (baglam, durum) => const KesifAnaEkrani(),
             ),
           ],
         ));

@@ -1,5 +1,12 @@
 # RePair – Proje Tanım Dokümanı (PDD)
 
+## Ayrıntılı tasarım belgeleri
+
+- [Veri modeli sözlüğü](data-model.md)
+- [Alan sınırları ve ilişki kısıtları](veri-kisitlari.md)
+- [Renkler, ikonlar ve ekran davranışları](arayuz-tasarimi.md)
+- [Gereksinim izlenebilirliği](traceability.md)
+
 **Sürüm:** 0.1 · **Durum:** Taslak, gereksinim doğrulaması bekliyor · **Kapsam:** Android mobil uygulama ve Firebase backend
 
 ## 1. Proje özeti
