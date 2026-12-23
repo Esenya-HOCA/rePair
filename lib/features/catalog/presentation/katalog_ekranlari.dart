@@ -1,5 +1,7 @@
+import 'package:repair/features/products/presentation/urun_ekranlari.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:repair/features/workspace/presentation/taslak_merkezi.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:repair/features/catalog/data/katalog_deposu.dart';
 import 'package:repair/features/catalog/domain/katalog_kaydi.dart';
@@ -64,6 +66,17 @@ class KesifAnaEkrani extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
+Card(
+  child: ListTile(
+    leading: const CircleAvatar(child: Icon(Icons.devices_other_outlined)),
+    title: const Text('Ürünlerim'),
+    subtitle: const Text('Ürünleri listele ve düzenle'),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => Navigator.of(baglam).push(MaterialPageRoute<void>(
+      builder: (_) => const UrunListesiEkrani(),
+    )),
+  ),
+),
                 Card(
                   child: ListTile(
                     leading:
@@ -78,7 +91,18 @@ class KesifAnaEkrani extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('Keşfet', style: Theme.of(baglam).textTheme.titleLarge),
+                Card(
+  child: ListTile(
+    leading: const CircleAvatar(child: Icon(Icons.dashboard_customize_outlined)),
+    title: const Text('İşlem taslakları'),
+    subtitle: const Text('15 bölümde taslak hazırlayın'),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => Navigator.of(baglam).push(MaterialPageRoute<void>(
+      builder: (_) => const TaslakMerkezi(),
+    )),
+  ),
+),
+Text('Keşfet', style: Theme.of(baglam).textTheme.titleLarge),
                 const SizedBox(height: 12),
                 for (final bolum in KesifBolumu.values)
                   Card(
@@ -235,3 +259,5 @@ class KatalogAyrintiEkrani extends StatelessWidget {
         ),
       );
 }
+
+
