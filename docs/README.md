@@ -339,3 +339,12 @@ Test kodları bu PDD'deki test senaryosu tanımlarıdır; uygulama başlayınca 
 | BR-010 | Service Manager yalnız üyesi olduğu servisin kayıtlarını yönetebilir. |
 | BR-011 | Backend her kritik yetki ve durum geçişini tekrar doğrular. |
 | BR-012 | İlişkili aktif iş, mesaj, teklif ve audit kayıtları fiziksel silinemez; arşivleme politikası uygulanır. |
+
+## Uygulama ve yerel test
+
+Ayrıntılar için [oturum ve rol yönetimi](oturum_uygulamasi.md) belgesine bakın.
+Mevcut uygulama tek etkin rol kullanır. Müşteri, teknisyen, servis yöneticisi
+ve platform yöneticisi rolleri tanımlıdır. Rol onayı Firestore işlemiyle
+kaydedilir ve Firestore kuralları tarafından doğrulanır. Planlanan diğer
+modüllerin rol bazlı iş akışları henüz tamamlanmamıştır.
+

@@ -1,6 +1,126 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function own(uid) {
+      return verified() && request.auth.uid == uid;
+    }
+    function active() {
+      return verified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'ACTIVE';
+    }
+    function admin() {
+      return active() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'PLATFORM_ADMIN';
+    }
+    function validName(value) {
+      return value is string && value.size() >= 2 && value.size() <= 80;
+    }
+    function validProduct(data) {
+      return data.model is string && data.model.size() >= 1 && data.model.size() <= 100 &&
+        (data.nickname == null || (data.nickname is string && data.nickname.size() <= 60)) &&
+        data.categoryId is string && data.brandId is string &&
+        data.warrantyStatus == 'UNKNOWN';
+    }
+    function roleApproval(uid, data) {
+      let req = /databases/$(database)/documents/role_requests/$(data.roleRequestId);
+      return data.roleRequestId is string &&
+        exists(req) && get(req).data.status == 'PENDING' &&
+        getAfter(req).data.status == 'APPROVED' &&
+        getAfter(req).data.userId == uid &&
+        getAfter(req).data.requestedRole == data.role &&
+        getAfter(req).data.serviceId == data.serviceId &&
+        data.role in ['TECHNICIAN', 'SERVICE_MANAGER'];
+    }
+    match /users/{uid} {
+      allow get: if own(uid) || admin();
+      allow list: if admin();
+      allow create: if own(uid) &&
+        request.resource.data.keys().hasOnly(['uid','email','displayName','role','accountStatus','emailVerified','createdAt','updatedAt']) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.email == request.auth.token.email &&
+        validName(request.resource.data.displayName) &&
+        request.resource.data.role == 'CUSTOMER' &&
+        request.resource.data.accountStatus == 'ACTIVE' &&
+        request.resource.data.emailVerified == true &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if
+        (own(uid) && active() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','updatedAt']) &&
+          validName(request.resource.data.displayName) && request.resource.data.updatedAt == request.time)
+        ||
+        (admin() && uid != request.auth.uid && resource.data.role != 'PLATFORM_ADMIN' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','serviceId','roleRequestId','updatedAt']) &&
+          request.resource.data.updatedAt == request.time && roleApproval(uid, request.resource.data));
+      allow delete: if false;
+
+      match /workspace_drafts/{draftId} {
+        function validDraft(data) {
+          return data.sectionId in ['products','requests','services','offers','appointments',
+            'tracking','messages','history','warranties','reviews','complaints','notifications',
+            'technician','team','reports'] &&
+            data.values is map && data.values.size() > 0 && data.values.size() <= 10;
+        }
+        allow read: if own(uid) && active();
+        allow create: if own(uid) && active() &&
+          request.resource.data.keys().hasOnly(['sectionId','values','createdAt','updatedAt']) &&
+          validDraft(request.resource.data) &&
+          request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+        allow update: if own(uid) && active() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['values','updatedAt']) &&
+          validDraft(request.resource.data) && request.resource.data.updatedAt == request.time;
+        allow delete: if own(uid) && active();
+      }
+    }
+    match /role_requests/{id} {
+      allow read: if admin() || (active() && resource.data.userId == request.auth.uid);
+      allow create: if active() &&
+        request.resource.data.keys().hasOnly(['userId','requestedRole','serviceId','status','createdAt','updatedAt']) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.requestedRole in ['TECHNICIAN','SERVICE_MANAGER'] &&
+        id == request.auth.uid + '_' + request.resource.data.requestedRole &&
+        request.resource.data.requestedRole != get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role &&
+        request.resource.data.serviceId is string &&
+        exists(/databases/$(database)/documents/service_providers/$(request.resource.data.serviceId)) &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if admin() && resource.data.userId != request.auth.uid &&
+        resource.data.status == 'PENDING' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','updatedAt']) &&
+        request.resource.data.reviewedBy == request.auth.uid &&
+        request.resource.data.reviewedAt == request.time && request.resource.data.updatedAt == request.time &&
+        (request.resource.data.status == 'REJECTED' ||
+          (request.resource.data.status == 'APPROVED' &&
+            getAfter(/databases/$(database)/documents/users/$(resource.data.userId)).data.role == resource.data.requestedRole &&
+            getAfter(/databases/$(database)/documents/users/$(resource.data.userId)).data.roleRequestId == id &&
+            getAfter(/databases/$(database)/documents/users/$(resource.data.userId)).data.serviceId == resource.data.serviceId));
+      allow delete: if false;
+    }
+    match /products/{id} {
+      allow read: if active() && resource.data.ownerId == request.auth.uid;
+      allow create: if active() &&
+        request.resource.data.keys().hasOnly(['ownerId','categoryId','brandId','model','nickname','warrantyStatus','createdAt','updatedAt']) &&
+        request.resource.data.ownerId == request.auth.uid && validProduct(request.resource.data) &&
+        exists(/databases/$(database)/documents/product_categories/$(request.resource.data.categoryId)) &&
+        exists(/databases/$(database)/documents/brands/$(request.resource.data.brandId)) &&
+        get(/databases/$(database)/documents/brands/$(request.resource.data.brandId)).data.categoryIds.hasAny([request.resource.data.categoryId]) &&
+        request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if active() && resource.data.ownerId == request.auth.uid &&
+        !('archivedAt' in resource.data) && validProduct(request.resource.data) &&
+        request.resource.data.updatedAt == request.time &&
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['model','nickname','updatedAt']) ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archivedAt','updatedAt']) &&
+            request.resource.data.archivedAt == request.time));
+      allow delete: if false;
+    }
+    match /product_categories/{id} { allow read: if active(); }
+    match /brands/{id} { allow read: if active(); }
+    match /service_providers/{id} { allow read: if active(); }
     match /{document=**} { allow read, write: if false; }
   }
 }
+

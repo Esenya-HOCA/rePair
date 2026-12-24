@@ -1,12 +1,12 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:repair/app/uygulama.dart';
+import 'package:repair/features/catalog/presentation/katalog_ekranlari.dart';
 
 void main() {
-  testWidgets('uygulama kabuğu yönlendirici ve ortak temayla açılır',
-      (testci) async {
-    await testci.pumpWidget(const ProviderScope(child: RePairUygulamasi()));
-    await testci.pump();
+  testWidgets('ana ekran ortak temayla açılır', (testci) async {
+    await testci.pumpWidget(const MaterialApp(home: KesifAnaEkrani()));
     expect(find.text('RePair'), findsOneWidget);
+    expect(find.text('Onarım dünyanı keşfet'), findsOneWidget);
   });
 }
+

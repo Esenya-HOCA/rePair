@@ -1,6 +1,7 @@
 import 'package:repair/features/products/presentation/urun_ekranlari.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:repair/features/auth/presentation/profil_ekrani.dart';
 import 'package:repair/features/workspace/presentation/taslak_merkezi.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:repair/features/catalog/data/katalog_deposu.dart';
@@ -18,7 +19,8 @@ final katalogKayitlariSaglayicisi =
 );
 
 class KesifAnaEkrani extends StatelessWidget {
-  const KesifAnaEkrani({super.key});
+  const KesifAnaEkrani({super.key, this.rol = 'CUSTOMER'});
+  final String rol;
 
   static const simgeler = [
     Icons.category_outlined,
@@ -30,7 +32,10 @@ class KesifAnaEkrani extends StatelessWidget {
   Widget build(BuildContext baglam) {
     final renkler = Theme.of(baglam).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('RePair')),
+      appBar: AppBar(title: const Text('RePair'), actions: [
+        IconButton(tooltip: 'Profil ve roller', icon: const Icon(Icons.account_circle_outlined),
+          onPressed: () => Navigator.of(baglam).push(MaterialPageRoute<void>(builder: (_) => const ProfilEkrani()))),
+      ]),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -65,6 +70,16 @@ class KesifAnaEkrani extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                Text('Rol: ${rolAdi(rol)}'),
+                if (rol == 'PLATFORM_ADMIN')
+                  Card(child: ListTile(
+                    leading: const Icon(Icons.admin_panel_settings_outlined),
+                    title: const Text('Rol taleplerini yönet'),
+                    onTap: () => Navigator.of(baglam).push(MaterialPageRoute<void>(
+                      builder: (_) => const RolYonetimiEkrani(),
+                    )),
+                  )),
                 const SizedBox(height: 28),
 Card(
   child: ListTile(
@@ -259,5 +274,9 @@ class KatalogAyrintiEkrani extends StatelessWidget {
         ),
       );
 }
+
+
+
+
 
 
